@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Password Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 text-white min-h-screen flex items-center justify-center p-6">
+  <div class="w-full max-w-md">
+    <h1 class="text-2xl font-semibold mb-6 text-center">Password Generator</h1>
+
+    <div class="bg-gray-900 rounded-xl p-5 mb-4">
+      <p class="text-xs text-gray-400 mb-2">Generated password</p>
+      <div class="flex gap-2">
+        <div id="password-display" class="flex-1 bg-gray-800 rounded-lg px-4 py-2 font-mono text-sm tracking-widest text-green-400 break-all">
+          Click "Generate"
+        </div>
+        <button onclick="copyPassword()" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm transition">Copy</button>
+      </div>
+      <div class="mt-3 h-1.5 rounded-full bg-gray-800 overflow-hidden">
+        <div id="strength-bar" class="h-full rounded-full transition-all" style="width:0%"></div>
+      </div>
+      <p id="strength-label" class="text-xs mt-1 text-gray-500">—</p>
+    </div>
+
+    <div class="bg-gray-900 rounded-xl p-5 mb-4">
+      <p class="text-sm font-medium mb-4">Options</p>
+      <div class="flex items-center gap-3 mb-4">
+        <label class="text-sm text-gray-400 w-14">Length</label>
+        <input type="range" id="length" min="8" max="32" value="16"
+          oninput="document.getElementById('len-val').textContent=this.value"
+          class="flex-1 accent-green-500">
+        <span id="len-val" class="text-sm font-medium w-6">16</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-sm text-gray-400">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" id="uppercase" checked class="accent-green-500"> Uppercase (A–Z)
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" id="numbers" checked class="accent-green-500"> Numbers (0–9)
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" id="symbols" checked class="accent-green-500"> Symbols (!@#$)
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" id="lowercase" checked class="accent-green-500"> Lowercase (a–z)
+        </label>
+      </div>
+      <button onclick="generate()"
+        class="mt-5 w-full bg-green-600 hover:bg-green-500 text-white font-medium py-2.5 rounded-lg transition">
+        Generate
+      </button>
+    </div>
+
+    <div class="bg-gray-900 rounded-xl p-5">
+      <p class="text-sm font-medium mb-3">Recent passwords</p>
+      <div id="history" class="flex flex-col gap-2 text-xs text-gray-400">
+        <p class="text-gray-600">No history yet.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentPassword = '';
+
+    async function generate() {
+      const res = await fetch('/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          length: document.getElementById('length').value,
+          uppercase: document.getElementById('uppercase').checked,
+          numbers: document.getElementById('numbers').checked,
+          symbols: document.getElementById('symbols').checked,
+        })
+      });
+      const data = await res.json();
+      currentPassword = data.password;
+      document.getElementById('password-display').textContent = data.password;
+      updateStrength(data.password);
+      loadHistory();
+    }
+
+    function updateStrength(pw) {
+      const bar = document.getElementById('strength-bar');
+      const label = document.getElementById('strength-label');
+      const len = pw.length;
+      if (len < 10) {
+        bar.style.width = '30%'; bar.style.background = '#ef4444'; label.textContent = 'Weak'; label.style.color = '#ef4444';
+      } else if (len < 14) {
+        bar.style.width = '60%'; bar.style.background = '#f59e0b'; label.textContent = 'Medium'; label.style.color = '#f59e0b';
+      } else {
+        bar.style.width = '100%'; bar.style.background = '#22c55e'; label.textContent = 'Strong'; label.style.color = '#22c55e';
+      }
+    }
+
+    function copyPassword() {
+      if (!currentPassword) return;
+      navigator.clipboard.writeText(currentPassword);
+    }
+
+    async function loadHistory() {
+      const res = await fetch('/history');
+      const data = await res.json();
+      const el = document.getElementById('history');
+      if (!data.length) { el.innerHTML = '<p class="text-gray-600">No history yet.</p>'; return; }
+      el.innerHTML = data.map(d => `
+        <div class="flex justify-between items-center bg-gray-800 rounded-lg px-3 py-2">
+          <span class="font-mono text-green-400">${d.password}</span>
+          <span class="text-gray-600 ml-2">${d.length}c</span>
+        </div>
+      `).join('');
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>
